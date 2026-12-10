@@ -1,0 +1,54 @@
+
+services:
+
+  # PostgreSQL Database
+  postgres:
+    image: postgres:16-alpine
+    container_name: llm-chatbot-db
+    restart: unless-stopped
+
+    environment:
+      POSTGRES_DB: llm_chatbot
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+
+    ports:
+      - "5433:5432"
+
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./src/main/resources/db/init:/docker-entrypoint-initdb.d:ro
+
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d llm_chatbot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+
+  # Spring Boot Application
+  chatbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    container_name: llm-chatbot-app
+    restart: unless-stopped
+
+    ports:
+      - "8082:8082"
+
+    environment:
+      GEMINI_API_KEY: ${GEMINI_API_KEY:?Set GEMINI_API_KEY in .env}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      APP_JWT_SECRET: ${APP_JWT_SECRET:?Set APP_JWT_SECRET in .env}
+
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/llm_chatbot
+
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+
+volumes:
+  postgres_data:
