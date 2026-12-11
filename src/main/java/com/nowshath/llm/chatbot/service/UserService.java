@@ -21,12 +21,15 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final FinancialProfileService financialProfileService;
 
     public UserService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder) {
+            PasswordEncoder passwordEncoder,
+            FinancialProfileService financialProfileService) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.financialProfileService = financialProfileService;
     }
 
     public UserResponse register(RegisterRequest request) {
@@ -59,6 +62,16 @@ public class UserService {
 
         try {
             User savedUser = userRepository.save(user);
+
+            // If the client supplied an account type at registration, create
+            // the initial financial profile so onboarding does not repeat.
+            if (savedUser != null && request.getAccountType() != null) {
+                financialProfileService.createProfileIfAbsent(
+                        savedUser.getUserId(),
+                        request.getAccountType(),
+                        null
+                );
+            }
 
             return new UserResponse(
                     savedUser.getUserId(),

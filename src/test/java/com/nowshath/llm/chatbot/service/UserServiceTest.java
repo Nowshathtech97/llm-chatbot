@@ -5,6 +5,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.time.OffsetDateTime;
@@ -21,6 +25,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.nowshath.llm.chatbot.dto.RegisterRequest;
 import com.nowshath.llm.chatbot.dto.UserResponse;
+import com.nowshath.llm.chatbot.entity.AccountType;
 import com.nowshath.llm.chatbot.entity.User;
 import com.nowshath.llm.chatbot.repository.UserRepository;
 
@@ -32,6 +37,9 @@ class UserServiceTest {
 
     @Mock
     private PasswordEncoder passwordEncoder;
+
+    @Mock
+    private FinancialProfileService financialProfileService;
 
     @InjectMocks
     private UserService userService;
@@ -83,5 +91,54 @@ class UserServiceTest {
         );
 
         assertEquals(HttpStatus.CONFLICT, exception.getStatusCode());
+    }
+
+    @Test
+    void registerWithAccountTypeCreatesFinancialProfile() {
+
+        request.setAccountType(AccountType.PERSONAL);
+
+        when(userRepository.existsByEmail("test@example.com"))
+                .thenReturn(false);
+
+        when(passwordEncoder.encode("Test@123"))
+                .thenReturn("encoded-password");
+
+        when(userRepository.save(any(User.class)))
+                .thenAnswer(invocation -> {
+                    User user = invocation.getArgument(0);
+                    user.setCreatedAt(OffsetDateTime.now());
+                    return user;
+                });
+
+        userService.register(request);
+
+        verify(financialProfileService).createProfileIfAbsent(
+                anyString(),
+                eq(AccountType.PERSONAL),
+                any()
+        );
+    }
+
+    @Test
+    void registerWithoutAccountTypeSkipsProfileCreation() {
+
+        when(userRepository.existsByEmail("test@example.com"))
+                .thenReturn(false);
+
+        when(passwordEncoder.encode("Test@123"))
+                .thenReturn("encoded-password");
+
+        when(userRepository.save(any(User.class)))
+                .thenAnswer(invocation -> {
+                    User user = invocation.getArgument(0);
+                    user.setCreatedAt(OffsetDateTime.now());
+                    return user;
+                });
+
+        userService.register(request);
+
+        verify(financialProfileService, never())
+                .createProfileIfAbsent(anyString(), any(), any());
     }
 }

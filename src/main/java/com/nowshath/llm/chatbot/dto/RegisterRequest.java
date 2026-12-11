@@ -5,6 +5,8 @@ import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 
+import com.nowshath.llm.chatbot.entity.AccountType;
+
 public class RegisterRequest {
 
     @NotBlank(message = "Full name is required")
@@ -20,6 +22,11 @@ public class RegisterRequest {
     @Size(min = 8, max = 72,
           message = "Password must contain between 8 and 72 characters")
     private String password;
+
+    // Optional: when the user picks an account type at registration time the
+    // initial financial profile is created immediately. Existing clients that
+    // omit it stay fully backward compatible.
+    private AccountType accountType;
 
     public RegisterRequest() {
     }
@@ -46,5 +53,13 @@ public class RegisterRequest {
 
     public void setPassword(String password) {
         this.password = password;
+    }
+
+    public AccountType getAccountType() {
+        return accountType;
+    }
+
+    public void setAccountType(AccountType accountType) {
+        this.accountType = accountType;
     }
 }
