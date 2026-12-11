@@ -5,6 +5,7 @@ import java.math.BigDecimal;
 import java.sql.Date;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -257,6 +258,82 @@ public class TransactionRepository {
                     );
                 },
                 params.toArray()
+        );
+    }
+
+    // Income / expense totals grouped by calendar month, for one currency and
+    // one date range. Months with no transactions are absent from the result;
+    // the caller fills those gaps with zeroes so the chart series is unbroken.
+    public List<MonthlyAggregate> findMonthlyTotals(
+            String userId,
+            String currency,
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        String sql = """
+                SELECT to_char(date_trunc('month', transaction_date), 'YYYY-MM') AS month,
+                       COALESCE(SUM(CASE WHEN transaction_type = 'INCOME'
+                                         THEN amount ELSE 0 END), 0) AS total_income,
+                       COALESCE(SUM(CASE WHEN transaction_type = 'EXPENSE'
+                                         THEN amount ELSE 0 END), 0) AS total_expense
+                FROM transactions
+                WHERE user_id = ?
+                AND currency = ?
+                AND transaction_date >= ?
+                AND transaction_date <= ?
+                GROUP BY 1
+                ORDER BY 1
+                """;
+
+        return jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> new MonthlyAggregate(
+                        rs.getString("month"),
+                        rs.getBigDecimal("total_income"),
+                        rs.getBigDecimal("total_expense")
+                ),
+                userId,
+                currency,
+                Date.valueOf(startDate),
+                Date.valueOf(endDate)
+        );
+    }
+
+    // Totals grouped by category name for one transaction type, currency and
+    // date range, largest first — this drives the category breakdown chart.
+    public List<CategoryAggregate> findCategoryTotals(
+            String userId,
+            String currency,
+            TransactionType transactionType,
+            LocalDate startDate,
+            LocalDate endDate) {
+
+        String sql = """
+                SELECT category,
+                       SUM(amount) AS total_amount,
+                       COUNT(*) AS transaction_count
+                FROM transactions
+                WHERE user_id = ?
+                AND currency = ?
+                AND transaction_type = ?
+                AND transaction_date >= ?
+                AND transaction_date <= ?
+                GROUP BY category
+                ORDER BY total_amount DESC, category ASC
+                """;
+
+        return jdbcTemplate.query(
+                sql,
+                (rs, rowNum) -> new CategoryAggregate(
+                        rs.getString("category"),
+                        rs.getBigDecimal("total_amount"),
+                        rs.getLong("transaction_count")
+                ),
+                userId,
+                currency,
+                transactionType.name(),
+                Date.valueOf(startDate),
+                Date.valueOf(endDate)
         );
     }
 
