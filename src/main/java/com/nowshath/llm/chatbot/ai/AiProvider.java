@@ -4,6 +4,7 @@ public interface AiProvider {
 
     String generateResponse(
             String conversationId,
-            String message
+            String message,
+            String financialContext
     );
 }

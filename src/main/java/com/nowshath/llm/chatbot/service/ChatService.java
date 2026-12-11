@@ -2,6 +2,7 @@
 package com.nowshath.llm.chatbot.service;
 
 import com.nowshath.llm.chatbot.ai.AiProvider;
+import com.nowshath.llm.chatbot.ai.FinancialContextService;
 import com.nowshath.llm.chatbot.dto.ChatResponse;
 import com.nowshath.llm.chatbot.repository.ConversationRepository;
 
@@ -23,13 +24,16 @@ public class ChatService {
 
     private final AiProvider aiProvider;
     private final ConversationRepository conversationRepository;
+    private final FinancialContextService financialContextService;
 
     public ChatService(
             @Qualifier("geminiAiProvider") AiProvider aiProvider,
-            ConversationRepository conversationRepository) {
+            ConversationRepository conversationRepository,
+            FinancialContextService financialContextService) {
 
         this.aiProvider = aiProvider;
         this.conversationRepository = conversationRepository;
+        this.financialContextService = financialContextService;
     }
 
     public ChatResponse chat(
@@ -76,9 +80,13 @@ public class ChatService {
         // Step 5: Generate AI response
         logger.info("Generating AI response");
 
+        String financialContext =
+                financialContextService.buildContext(userId);
+
         String response = aiProvider.generateResponse(
                 conversationId,
-                message
+                message,
+                financialContext
         );
 
         logger.info("AI response generated successfully");

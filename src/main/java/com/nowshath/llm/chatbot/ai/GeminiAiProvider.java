@@ -10,6 +10,16 @@ import org.springframework.stereotype.Component;
 @Component
 public class GeminiAiProvider implements AiProvider {
 
+    private static final String PERSONA =
+            "You are CashFlow AI, a helpful personal-finance assistant. "
+            + "Answer ONLY using the user's real financial data provided below. "
+            + "Never invent or estimate numbers; if the data needed is absent, "
+            + "say you do not have it. Never combine different currencies. "
+            + "Do not give regulated financial advice; provide general guidance.";
+
+    private static final String DATA_HEADER =
+            "\n\n=== USER FINANCIAL DATA ===\n";
+
     private final ChatClient chatClient;
 
     public GeminiAiProvider(
@@ -31,11 +41,16 @@ public class GeminiAiProvider implements AiProvider {
     @Override
     public String generateResponse(
             String conversationId,
-            String message) {
+            String message,
+            String financialContext) {
+
+        String system = (financialContext == null || financialContext.isBlank())
+                ? PERSONA
+                : PERSONA + DATA_HEADER + financialContext;
 
         return chatClient
                 .prompt()
-                .system("You are a helpful AI assistant.")
+                .system(system)
                 .user(message)
                 .advisors(advisor -> advisor
                         .param(

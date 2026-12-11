@@ -19,6 +19,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import com.nowshath.llm.chatbot.ai.AiProvider;
+import com.nowshath.llm.chatbot.ai.FinancialContextService;
 import com.nowshath.llm.chatbot.dto.ChatResponse;
 import com.nowshath.llm.chatbot.repository.ConversationRepository;
 
@@ -27,6 +28,9 @@ class ChatServiceTest {
 
     @Mock
     private AiProvider aiProvider;
+
+    @Mock
+    private FinancialContextService financialContextService;
 
     @Mock
     private ConversationRepository conversationRepository;
@@ -39,7 +43,8 @@ class ChatServiceTest {
 
         when(aiProvider.generateResponse(
                 org.mockito.ArgumentMatchers.anyString(),
-                org.mockito.ArgumentMatchers.eq("Hello")))
+                org.mockito.ArgumentMatchers.eq("Hello"),
+                org.mockito.ArgumentMatchers.any()))
                 .thenReturn("Hello! How can I help you?");
 
         ChatResponse response = chatService.chat(
@@ -78,8 +83,9 @@ class ChatServiceTest {
                 .thenReturn("My Conversation");
 
         when(aiProvider.generateResponse(
-                "conversation-123",
-                "Explain Java"))
+                org.mockito.ArgumentMatchers.eq("conversation-123"),
+                org.mockito.ArgumentMatchers.eq("Explain Java"),
+                org.mockito.ArgumentMatchers.any()))
                 .thenReturn("Java is a programming language.");
 
         ChatResponse response = chatService.chat(
@@ -133,8 +139,9 @@ class ChatServiceTest {
                 .thenReturn("New Conversation");
 
         when(aiProvider.generateResponse(
-                "conversation-123",
-                "My first question"))
+                org.mockito.ArgumentMatchers.eq("conversation-123"),
+                org.mockito.ArgumentMatchers.eq("My first question"),
+                org.mockito.ArgumentMatchers.any()))
                 .thenReturn("Here is the answer.");
 
         chatService.chat(
