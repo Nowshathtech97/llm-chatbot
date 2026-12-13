@@ -29,6 +29,7 @@ public class FinancialReminder {
     private String uniqueKey;
     private OffsetDateTime createdAt;
     private OffsetDateTime updatedAt;
+    private OffsetDateTime readAt;
 
     public FinancialReminder() {
     }
@@ -152,4 +153,8 @@ public class FinancialReminder {
     public void setUpdatedAt(OffsetDateTime updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    public OffsetDateTime getReadAt() { return readAt; }
+
+    public void setReadAt(OffsetDateTime readAt) { this.readAt = readAt; }
 }

@@ -11,11 +11,15 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nowshath.llm.chatbot.dto.ReminderResponse;
 import com.nowshath.llm.chatbot.dto.ReminderSummaryResponse;
 import com.nowshath.llm.chatbot.entity.ReminderStatus;
+import com.nowshath.llm.chatbot.entity.ReminderCategory;
+import com.nowshath.llm.chatbot.dto.ReminderPreferences;
 import com.nowshath.llm.chatbot.service.ReminderService;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -49,13 +53,24 @@ public class ReminderController {
     )
     public List<ReminderResponse> list(
             @RequestParam(required = false) ReminderStatus status,
+            @RequestParam(required = false) ReminderCategory category,
+            @RequestParam(required = false) String due,
             Authentication authentication) {
 
         String userId = authentication.getName();
 
-        return status == null
-                ? reminderService.list(userId)
-                : reminderService.list(userId, status);
+        return reminderService.list(userId, status, category, due);
+    }
+
+    @GetMapping("/preferences")
+    public ReminderPreferences preferences(Authentication authentication) {
+        return reminderService.preferences(authentication.getName());
+    }
+
+    @PutMapping("/preferences")
+    public ReminderPreferences savePreferences(@RequestBody ReminderPreferences preferences,
+            Authentication authentication) {
+        return reminderService.savePreferences(authentication.getName(), preferences);
     }
 
     @GetMapping("/summary")
@@ -108,6 +123,12 @@ public class ReminderController {
             Authentication authentication) {
 
         return reminderService.dismiss(authentication.getName(), reminderId);
+    }
+
+    @PatchMapping("/{reminderId}/read")
+    @Operation(summary = "Mark a reminder as read")
+    public ReminderResponse markRead(@PathVariable String reminderId, Authentication authentication) {
+        return reminderService.markRead(authentication.getName(), reminderId);
     }
 
     @DeleteMapping("/{reminderId}")

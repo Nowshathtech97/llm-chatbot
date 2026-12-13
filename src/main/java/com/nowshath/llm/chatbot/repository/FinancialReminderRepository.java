@@ -50,6 +50,7 @@ public class FinancialReminderRepository {
         reminder.setUniqueKey(rs.getString("unique_key"));
         reminder.setCreatedAt(rs.getObject("created_at", OffsetDateTime.class));
         reminder.setUpdatedAt(rs.getObject("updated_at", OffsetDateTime.class));
+        reminder.setReadAt(rs.getObject("read_at", OffsetDateTime.class));
         return reminder;
     };
 
@@ -85,6 +86,70 @@ public class FinancialReminderRepository {
                 reminder.getStatus().name(),
                 reminder.getUniqueKey()
         );
+    }
+
+    /** Insert or refresh an active reminder without changing its identity or read state. */
+    public int insertOrRefresh(FinancialReminder reminder) {
+        return jdbcTemplate.update("""
+                INSERT INTO financial_reminders (
+                    reminder_id, user_id, category, reminder_type, title,
+                    description, reference_type, reference_id, due_date, amount,
+                    currency, status, unique_key
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (user_id, unique_key) DO UPDATE SET
+                    reminder_type = EXCLUDED.reminder_type,
+                    title = EXCLUDED.title,
+                    description = EXCLUDED.description,
+                    reference_type = EXCLUDED.reference_type,
+                    reference_id = EXCLUDED.reference_id,
+                    due_date = EXCLUDED.due_date,
+                    amount = EXCLUDED.amount,
+                    currency = EXCLUDED.currency,
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE financial_reminders.status = 'PENDING'
+                  AND (financial_reminders.reminder_type IS DISTINCT FROM EXCLUDED.reminder_type
+                    OR financial_reminders.title IS DISTINCT FROM EXCLUDED.title
+                    OR financial_reminders.description IS DISTINCT FROM EXCLUDED.description
+                    OR financial_reminders.due_date IS DISTINCT FROM EXCLUDED.due_date
+                    OR financial_reminders.amount IS DISTINCT FROM EXCLUDED.amount
+                    OR financial_reminders.currency IS DISTINCT FROM EXCLUDED.currency)
+                """,
+                reminder.getReminderId(), reminder.getUserId(), reminder.getCategory().name(),
+                reminder.getReminderType(), reminder.getTitle(), reminder.getDescription(),
+                reminder.getReferenceType(), reminder.getReferenceId(),
+                reminder.getDueDate() == null ? null : Date.valueOf(reminder.getDueDate()),
+                reminder.getAmount(), reminder.getCurrency(), reminder.getStatus().name(),
+                reminder.getUniqueKey());
+    }
+
+    /** Refreshes an existing pending row without inserting a newly ineligible reminder. */
+    public int refreshExisting(FinancialReminder reminder) {
+        return jdbcTemplate.update("""
+                UPDATE financial_reminders SET
+                    reminder_type = ?, title = ?, description = ?,
+                    reference_type = ?, reference_id = ?, due_date = ?,
+                    amount = ?, currency = ?, updated_at = CURRENT_TIMESTAMP
+                WHERE user_id = ? AND unique_key = ? AND status = 'PENDING'
+                  AND (reminder_type IS DISTINCT FROM ? OR title IS DISTINCT FROM ?
+                    OR description IS DISTINCT FROM ? OR reference_type IS DISTINCT FROM ?
+                    OR reference_id IS DISTINCT FROM ? OR due_date IS DISTINCT FROM ?
+                    OR amount IS DISTINCT FROM ? OR currency IS DISTINCT FROM ?)
+                """, reminder.getReminderType(), reminder.getTitle(), reminder.getDescription(),
+                reminder.getReferenceType(), reminder.getReferenceId(),
+                reminder.getDueDate() == null ? null : Date.valueOf(reminder.getDueDate()),
+                reminder.getAmount(), reminder.getCurrency(), reminder.getUserId(),
+                reminder.getUniqueKey(), reminder.getReminderType(), reminder.getTitle(),
+                reminder.getDescription(), reminder.getReferenceType(), reminder.getReferenceId(),
+                reminder.getDueDate() == null ? null : Date.valueOf(reminder.getDueDate()),
+                reminder.getAmount(), reminder.getCurrency());
+    }
+
+    public int completeAndMarkRead(String reminderId, String userId) {
+        return jdbcTemplate.update("""
+                UPDATE financial_reminders SET status = 'COMPLETED',
+                    read_at = COALESCE(read_at, CURRENT_TIMESTAMP), updated_at = CURRENT_TIMESTAMP
+                WHERE reminder_id = ? AND user_id = ? AND status = 'PENDING'
+                """, reminderId, userId);
     }
 
     public List<FinancialReminder> findByUser(String userId) {
@@ -157,5 +222,13 @@ public class FinancialReminderRepository {
                 reminderId,
                 userId
         );
+    }
+
+    public int markRead(String reminderId, String userId) {
+        return jdbcTemplate.update("""
+                UPDATE financial_reminders SET read_at = COALESCE(read_at, CURRENT_TIMESTAMP),
+                    updated_at = CURRENT_TIMESTAMP
+                WHERE reminder_id = ? AND user_id = ?
+                """, reminderId, userId);
     }
 }

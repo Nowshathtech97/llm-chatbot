@@ -32,6 +32,7 @@ public class ReminderResponse {
     private String uniqueKey;
     private String createdAt;
     private String updatedAt;
+    private String readAt;
 
     // Derived fields.
     private boolean overdue;
@@ -65,6 +66,7 @@ public class ReminderResponse {
                 reminder.getUpdatedAt() != null
                         ? reminder.getUpdatedAt().toString()
                         : null);
+        response.setReadAt(reminder.getReadAt() == null ? null : reminder.getReadAt().toString());
 
         LocalDate dueBase = reminder.getDueDate();
         LocalDate today = LocalDate.now();
@@ -200,6 +202,11 @@ public class ReminderResponse {
     public void setUpdatedAt(String updatedAt) {
         this.updatedAt = updatedAt;
     }
+
+    public String getReadAt() { return readAt; }
+    public void setReadAt(String readAt) { this.readAt = readAt; }
+    public boolean isRead() { return readAt != null; }
+    public boolean isDueToday() { return daysUntilDue != null && daysUntilDue == 0 && status == ReminderStatus.PENDING; }
 
     public boolean isOverdue() {
         return overdue;

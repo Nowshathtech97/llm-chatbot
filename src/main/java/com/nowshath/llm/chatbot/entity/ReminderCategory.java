@@ -15,5 +15,7 @@ public enum ReminderCategory {
 
     BILL,
 
-    INVESTMENT
+    INVESTMENT,
+
+    SAVINGS_GOAL
 }
