@@ -7,6 +7,9 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
+# Extracted Spring Boot jar layout (never source — must not be committed)
+BOOT-INF/
+
 # ==========================================
 # Environment Variables and Secrets
 # ==========================================
