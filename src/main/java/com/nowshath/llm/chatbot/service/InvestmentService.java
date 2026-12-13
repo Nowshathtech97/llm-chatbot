@@ -326,15 +326,9 @@ public class InvestmentService {
             default -> amount = requirePositiveAmount(request.getAmount());
         }
 
+        // The authoritative sale result is assigned during the chronological
+        // replay below, where the cost basis immediately before the sale is known.
         BigDecimal realizedPnl = null;
-
-        if (type == InvestmentTransactionType.SELL) {
-            // Realised against the average cost at the time of the sale.
-            realizedPnl = scale(
-                    price.subtract(nzUnits(investment.getAvgCost()))
-                            .multiply(quantity)
-                            .subtract(fees));
-        }
 
         InvestmentTransaction transaction = new InvestmentTransaction();
         transaction.setInvestmentTransactionId(UUID.randomUUID().toString());
@@ -355,7 +349,10 @@ public class InvestmentService {
 
         recomputePosition(investment, userId);
 
-        return InvestmentTransactionResponse.from(saved);
+        InvestmentTransaction recalculated = investmentRepository
+                .findTransactionByIdAndUser(saved.getInvestmentTransactionId(), userId)
+                .orElse(saved);
+        return InvestmentTransactionResponse.from(recalculated);
     }
 
     public List<InvestmentTransactionResponse> listTransactions(
@@ -523,7 +520,9 @@ public class InvestmentService {
                 .thenComparing(
                         transaction -> transaction.getCreatedAt() == null
                                 ? OffsetDateTime.MIN
-                                : transaction.getCreatedAt()));
+                                : transaction.getCreatedAt())
+                .thenComparing(InvestmentTransaction::getInvestmentTransactionId,
+                        Comparator.nullsFirst(Comparator.naturalOrder())));
 
         BigDecimal quantity = BigDecimal.ZERO;
         BigDecimal invested = BigDecimal.ZERO;
@@ -546,10 +545,13 @@ public class InvestmentService {
 
                 case SELL -> {
                     BigDecimal txPrice = nzUnits(transaction.getPrice());
-                    realized = realized.add(
-                            txPrice.subtract(avgCost)
-                                    .multiply(txQuantity)
-                                    .subtract(fees));
+                    BigDecimal salePnl = scale(txPrice.subtract(avgCost)
+                            .multiply(txQuantity).subtract(fees));
+                    transaction.setRealizedPnl(salePnl);
+                    investmentRepository.updateTransactionRealizedPnl(
+                            transaction.getInvestmentTransactionId(),
+                            investment.getInvestmentId(), userId, salePnl);
+                    realized = realized.add(salePnl);
                     quantity = quantity.subtract(txQuantity)
                             .max(BigDecimal.ZERO);
                     invested = quantity.signum() > 0

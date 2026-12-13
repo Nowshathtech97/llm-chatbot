@@ -269,7 +269,11 @@ public class CreditCardService {
         }
 
         BigDecimal amount = normalizeAmount(request.getAmount());
-        String currency = resolveCurrency(userId, request.getCurrency());
+        String currency = card.getCurrency();
+        if (request.getCurrency() != null && !request.getCurrency().isBlank()
+                && !currency.equals(request.getCurrency().trim().toUpperCase(Locale.ROOT))) {
+            throw badRequest("Transaction currency must match the card currency");
+        }
 
         CreditCardTransaction transaction = new CreditCardTransaction();
         transaction.setCcTransactionId(UUID.randomUUID().toString());
@@ -300,7 +304,7 @@ public class CreditCardService {
             String userId,
             String cardId) {
 
-        requireCard(cardId, userId);
+        CreditCard card = requireCard(cardId, userId);
 
         return creditCardRepository
                 .findTransactionsByCard(cardId, userId)
@@ -447,7 +451,7 @@ public class CreditCardService {
             String cardId,
             CreditCardPaymentRequest request) {
 
-        requireCard(cardId, userId);
+        CreditCard card = requireCard(cardId, userId);
 
         BigDecimal amount = normalizeAmount(request.getAmount());
 
@@ -462,6 +466,9 @@ public class CreditCardService {
 
             if (!statement.getCardId().equals(cardId)) {
                 throw badRequest("Statement does not belong to this card");
+            }
+            if (!card.getCurrency().equals(statement.getCurrency())) {
+                throw badRequest("Statement currency does not match the card currency");
             }
 
             BigDecimal remaining = statement.getClosingBalance()
@@ -480,7 +487,7 @@ public class CreditCardService {
                 statement != null ? statement.getStatementId() : null);
         payment.setUserId(userId);
         payment.setAmount(amount);
-        payment.setCurrency(resolveCurrency(userId, null));
+        payment.setCurrency(card.getCurrency());
         payment.setPaymentDate(request.getPaymentDate());
         payment.setPaymentMethod(request.getPaymentMethod());
         payment.setReference(trimToNull(request.getReference()));

@@ -294,6 +294,18 @@ public class InvestmentRepository {
         );
     }
 
+    /** Persist the realized result derived by the chronological position replay. */
+    public int updateTransactionRealizedPnl(
+            String investmentTransactionId, String investmentId,
+            String userId, java.math.BigDecimal realizedPnl) {
+        return jdbcTemplate.update("""
+                UPDATE investment_transactions
+                SET realized_pnl = ?
+                WHERE investment_transaction_id = ?
+                  AND investment_id = ? AND user_id = ?
+                """, realizedPnl, investmentTransactionId, investmentId, userId);
+    }
+
     // ==========================================
     // VALUATIONS
     // ==========================================

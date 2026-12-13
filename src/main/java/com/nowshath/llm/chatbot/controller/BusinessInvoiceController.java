@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nowshath.llm.chatbot.dto.BusinessCustomerRequest;
@@ -23,6 +24,9 @@ import com.nowshath.llm.chatbot.dto.InvoiceRequest;
 import com.nowshath.llm.chatbot.dto.InvoiceResponse;
 import com.nowshath.llm.chatbot.dto.ReceivablesOverviewResponse;
 import com.nowshath.llm.chatbot.service.BusinessInvoiceService;
+import com.nowshath.llm.chatbot.service.FinancialProfileService;
+import com.nowshath.llm.chatbot.entity.AccountType;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.validation.Valid;
 
@@ -45,10 +49,24 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class BusinessInvoiceController {
 
     private final BusinessInvoiceService businessInvoiceService;
+    private final FinancialProfileService profileService;
 
     public BusinessInvoiceController(
-            BusinessInvoiceService businessInvoiceService) {
+            BusinessInvoiceService businessInvoiceService,
+            FinancialProfileService profileService) {
         this.businessInvoiceService = businessInvoiceService;
+        this.profileService = profileService;
+    }
+
+    /** Enforces the account type for every route in this controller. */
+    @ModelAttribute
+    public void requireBusinessProfile(Authentication authentication) {
+        if (authentication != null
+                && profileService.getProfile(authentication.getName()).getAccountType()
+                        != AccountType.BUSINESS) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Business account required");
+        }
     }
 
     // ------------------------------------------------------------------

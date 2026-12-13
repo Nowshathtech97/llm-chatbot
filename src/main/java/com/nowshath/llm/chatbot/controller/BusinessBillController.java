@@ -13,6 +13,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.nowshath.llm.chatbot.dto.BillPaymentRequest;
@@ -23,6 +24,9 @@ import com.nowshath.llm.chatbot.dto.BusinessSupplierRequest;
 import com.nowshath.llm.chatbot.dto.BusinessSupplierResponse;
 import com.nowshath.llm.chatbot.dto.PayablesOverviewResponse;
 import com.nowshath.llm.chatbot.service.BusinessBillService;
+import com.nowshath.llm.chatbot.service.FinancialProfileService;
+import com.nowshath.llm.chatbot.entity.AccountType;
+import org.springframework.web.server.ResponseStatusException;
 
 import jakarta.validation.Valid;
 
@@ -44,9 +48,23 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 public class BusinessBillController {
 
     private final BusinessBillService businessBillService;
+    private final FinancialProfileService profileService;
 
-    public BusinessBillController(BusinessBillService businessBillService) {
+    public BusinessBillController(BusinessBillService businessBillService,
+            FinancialProfileService profileService) {
         this.businessBillService = businessBillService;
+        this.profileService = profileService;
+    }
+
+    /** Enforces the account type for every route in this controller. */
+    @ModelAttribute
+    public void requireBusinessProfile(Authentication authentication) {
+        if (authentication != null
+                && profileService.getProfile(authentication.getName()).getAccountType()
+                        != AccountType.BUSINESS) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN,
+                    "Business account required");
+        }
     }
 
     // ------------------------------------------------------------------

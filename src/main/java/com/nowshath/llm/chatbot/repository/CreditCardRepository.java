@@ -255,16 +255,17 @@ public class CreditCardRepository {
 
         jdbcTemplate.query(
                 """
-                SELECT card_id,
+                SELECT t.card_id,
                        COALESCE(SUM(CASE
-                           WHEN transaction_type IN ('PURCHASE', 'FEE', 'INTEREST')
-                               THEN amount
-                           WHEN transaction_type IN ('REFUND', 'ADJUSTMENT')
-                               THEN -amount
+                           WHEN t.transaction_type IN ('PURCHASE', 'FEE', 'INTEREST')
+                               THEN t.amount
+                           WHEN t.transaction_type IN ('REFUND', 'ADJUSTMENT')
+                               THEN -t.amount
                            ELSE 0 END), 0) AS activity
-                FROM credit_card_transactions
-                WHERE user_id = ?
-                GROUP BY card_id
+                FROM credit_card_transactions t
+                JOIN credit_cards c ON c.card_id = t.card_id AND c.user_id = t.user_id
+                WHERE t.user_id = ? AND t.currency = c.currency
+                GROUP BY t.card_id
                 """,
                 rs -> {
                     balances.put(
@@ -277,10 +278,11 @@ public class CreditCardRepository {
 
         jdbcTemplate.query(
                 """
-                SELECT card_id, COALESCE(SUM(amount), 0) AS paid
-                FROM credit_card_payments
-                WHERE user_id = ?
-                GROUP BY card_id
+                SELECT p.card_id, COALESCE(SUM(p.amount), 0) AS paid
+                FROM credit_card_payments p
+                JOIN credit_cards c ON c.card_id = p.card_id AND c.user_id = p.user_id
+                WHERE p.user_id = ? AND p.currency = c.currency
+                GROUP BY p.card_id
                 """,
                 rs -> {
                     String cardId = rs.getString("card_id");
@@ -306,13 +308,14 @@ public class CreditCardRepository {
 
         jdbcTemplate.query(
                 """
-                SELECT card_id,
-                       COALESCE(SUM(GREATEST(closing_balance - amount_paid, 0)), 0)
+                SELECT s.card_id,
+                       COALESCE(SUM(GREATEST(s.closing_balance - s.amount_paid, 0)), 0)
                            AS remaining
-                FROM credit_card_statements
-                WHERE user_id = ?
-                AND status <> 'FULLY_PAID'
-                GROUP BY card_id
+                FROM credit_card_statements s
+                JOIN credit_cards c ON c.card_id = s.card_id AND c.user_id = s.user_id
+                WHERE s.user_id = ? AND s.currency = c.currency
+                AND s.status <> 'FULLY_PAID'
+                GROUP BY s.card_id
                 """,
                 rs -> {
                     remaining.put(
@@ -332,13 +335,14 @@ public class CreditCardRepository {
 
         jdbcTemplate.query(
                 """
-                SELECT card_id,
-                       COALESCE(SUM(GREATEST(minimum_due - amount_paid, 0)), 0)
+                SELECT s.card_id,
+                       COALESCE(SUM(GREATEST(s.minimum_due - s.amount_paid, 0)), 0)
                            AS min_due
-                FROM credit_card_statements
-                WHERE user_id = ?
-                AND status <> 'FULLY_PAID'
-                GROUP BY card_id
+                FROM credit_card_statements s
+                JOIN credit_cards c ON c.card_id = s.card_id AND c.user_id = s.user_id
+                WHERE s.user_id = ? AND s.currency = c.currency
+                AND s.status <> 'FULLY_PAID'
+                GROUP BY s.card_id
                 """,
                 rs -> {
                     minimum.put(
@@ -411,9 +415,10 @@ public class CreditCardRepository {
 
         return jdbcTemplate.query(
                 """
-                SELECT * FROM credit_card_transactions
-                WHERE card_id = ? AND user_id = ?
-                ORDER BY transaction_date DESC, created_at DESC
+                SELECT t.* FROM credit_card_transactions t
+                JOIN credit_cards c ON c.card_id = t.card_id AND c.user_id = t.user_id
+                WHERE t.card_id = ? AND t.user_id = ? AND t.currency = c.currency
+                ORDER BY t.transaction_date DESC, t.created_at DESC
                 """,
                 transactionMapper,
                 cardId,
@@ -427,9 +432,10 @@ public class CreditCardRepository {
 
         return jdbcTemplate.query(
                 """
-                SELECT * FROM credit_card_transactions
-                WHERE user_id = ?
-                ORDER BY transaction_date DESC, created_at DESC
+                SELECT t.* FROM credit_card_transactions t
+                JOIN credit_cards c ON c.card_id = t.card_id AND c.user_id = t.user_id
+                WHERE t.user_id = ? AND t.currency = c.currency
+                ORDER BY t.transaction_date DESC, t.created_at DESC
                 LIMIT ?
                 """,
                 transactionMapper,
@@ -461,18 +467,19 @@ public class CreditCardRepository {
         return jdbcTemplate.queryForObject(
                 """
                 SELECT
-                    COALESCE(SUM(CASE WHEN transaction_type = 'PURCHASE'
-                        THEN amount ELSE 0 END), 0) AS purchases,
-                    COALESCE(SUM(CASE WHEN transaction_type = 'REFUND'
-                        THEN amount ELSE 0 END), 0) AS refunds,
-                    COALESCE(SUM(CASE WHEN transaction_type IN ('FEE', 'INTEREST')
-                        THEN amount ELSE 0 END), 0) AS fees,
-                    COALESCE(SUM(CASE WHEN transaction_type = 'ADJUSTMENT'
-                        THEN amount ELSE 0 END), 0) AS adjustments,
+                    COALESCE(SUM(CASE WHEN t.transaction_type = 'PURCHASE'
+                        THEN t.amount ELSE 0 END), 0) AS purchases,
+                    COALESCE(SUM(CASE WHEN t.transaction_type = 'REFUND'
+                        THEN t.amount ELSE 0 END), 0) AS refunds,
+                    COALESCE(SUM(CASE WHEN t.transaction_type IN ('FEE', 'INTEREST')
+                        THEN t.amount ELSE 0 END), 0) AS fees,
+                    COALESCE(SUM(CASE WHEN t.transaction_type = 'ADJUSTMENT'
+                        THEN t.amount ELSE 0 END), 0) AS adjustments,
                     0 AS payments
-                FROM credit_card_transactions
-                WHERE card_id = ? AND user_id = ?
-                AND transaction_date >= ? AND transaction_date <= ?
+                FROM credit_card_transactions t
+                JOIN credit_cards c ON c.card_id = t.card_id AND c.user_id = t.user_id
+                WHERE t.card_id = ? AND t.user_id = ? AND t.currency = c.currency
+                AND t.transaction_date >= ? AND t.transaction_date <= ?
                 """,
                 (rs, rowNum) -> new ActivityTotals(
                         rs.getBigDecimal("purchases"),
@@ -572,9 +579,10 @@ public class CreditCardRepository {
 
         return jdbcTemplate.query(
                 """
-                SELECT * FROM credit_card_statements
-                WHERE card_id = ? AND user_id = ?
-                ORDER BY statement_date DESC, created_at DESC
+                SELECT s.* FROM credit_card_statements s
+                JOIN credit_cards c ON c.card_id = s.card_id AND c.user_id = s.user_id
+                WHERE s.card_id = ? AND s.user_id = ? AND s.currency = c.currency
+                ORDER BY s.statement_date DESC, s.created_at DESC
                 """,
                 statementMapper,
                 cardId,
@@ -586,11 +594,12 @@ public class CreditCardRepository {
     public List<CreditCardStatement> findOpenStatementsByUser(String userId) {
         return jdbcTemplate.query(
                 """
-                SELECT * FROM credit_card_statements
-                WHERE user_id = ?
-                AND status <> 'FULLY_PAID'
-                AND closing_balance - amount_paid > 0
-                ORDER BY due_date ASC
+                SELECT s.* FROM credit_card_statements s
+                JOIN credit_cards c ON c.card_id = s.card_id AND c.user_id = s.user_id
+                WHERE s.user_id = ? AND s.currency = c.currency
+                AND s.status <> 'FULLY_PAID'
+                AND s.closing_balance - s.amount_paid > 0
+                ORDER BY s.due_date ASC
                 """,
                 statementMapper,
                 userId
@@ -662,9 +671,10 @@ public class CreditCardRepository {
 
         return jdbcTemplate.query(
                 """
-                SELECT * FROM credit_card_payments
-                WHERE card_id = ? AND user_id = ?
-                ORDER BY payment_date DESC, created_at DESC
+                SELECT p.* FROM credit_card_payments p
+                JOIN credit_cards c ON c.card_id = p.card_id AND c.user_id = p.user_id
+                WHERE p.card_id = ? AND p.user_id = ? AND p.currency = c.currency
+                ORDER BY p.payment_date DESC, p.created_at DESC
                 """,
                 paymentMapper,
                 cardId,
@@ -678,8 +688,13 @@ public class CreditCardRepository {
 
         BigDecimal total = jdbcTemplate.queryForObject(
                 """
-                SELECT COALESCE(SUM(amount), 0) FROM credit_card_payments
-                WHERE statement_id = ? AND user_id = ?
+                SELECT COALESCE(SUM(p.amount), 0)
+                FROM credit_card_payments p
+                JOIN credit_card_statements s ON s.statement_id = p.statement_id
+                    AND s.user_id = p.user_id
+                JOIN credit_cards c ON c.card_id = s.card_id AND c.user_id = s.user_id
+                WHERE p.statement_id = ? AND p.user_id = ?
+                  AND p.currency = s.currency AND s.currency = c.currency
                 """,
                 BigDecimal.class,
                 statementId,
@@ -698,9 +713,11 @@ public class CreditCardRepository {
 
         BigDecimal total = jdbcTemplate.queryForObject(
                 """
-                SELECT COALESCE(SUM(amount), 0) FROM credit_card_payments
-                WHERE card_id = ? AND user_id = ?
-                AND payment_date >= ? AND payment_date <= ?
+                SELECT COALESCE(SUM(p.amount), 0)
+                FROM credit_card_payments p
+                JOIN credit_cards c ON c.card_id = p.card_id AND c.user_id = p.user_id
+                WHERE p.card_id = ? AND p.user_id = ? AND p.currency = c.currency
+                AND p.payment_date >= ? AND p.payment_date <= ?
                 """,
                 BigDecimal.class,
                 cardId,
