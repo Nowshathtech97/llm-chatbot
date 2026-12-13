@@ -23,6 +23,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
@@ -500,5 +502,32 @@ class AnalyticsServiceTest {
         assertMoney("1000.00", response.getAvailableCurrencies().get(0).getTotalIncome());
         assertMoney("250.00", response.getAvailableCurrencies().get(1).getTotalExpense());
         assertMoney("250.00", response.getAvailableCurrencies().get(1).getNetCashFlow().negate());
+    }
+
+    @Test
+    void comparesAnInclusiveCustomRangeWithThePreviousEqualLengthRange() {
+        LocalDate start = LocalDate.of(2026, 1, 5);
+        LocalDate end = LocalDate.of(2026, 1, 11);
+        Map<LocalDate, List<CurrencyTotal>> totals = new HashMap<>();
+        totals.put(start, List.of(total("INR", "70", "20", 2)));
+        totals.put(LocalDate.of(2025, 12, 29), List.of(total("INR", "50", "10", 1)));
+        stubSummaries(totals);
+        stubRepositories(List.of(), List.of(), List.of(), List.of());
+
+        AnalyticsOverviewResponse response = analyticsService.overview(USER_ID, "INR", start, end, null);
+
+        assertMoney("70", response.getTotals().getTotalIncome());
+        assertMoney("50", response.getPreviousPeriodTotals().getTotalIncome());
+        assertMoney("40", response.getPreviousPeriodTotals().getNetCashFlow());
+    }
+
+    @ParameterizedTest
+    @CsvSource({"2026-02-02,2026-02-08", "2026-02-01,2026-02-28", "2026-01-01,2026-12-31", "2026-02-03,2026-03-17"})
+    void acceptsWeeklyMonthlyYearlyAndCustomInclusiveRanges(String from, String to) {
+        stubEmptyRepositories();
+        LocalDate start=LocalDate.parse(from), end=LocalDate.parse(to);
+        AnalyticsOverviewResponse response=analyticsService.overview(USER_ID,"INR",start,end,null);
+        assertEquals(from,response.getStartDate());
+        assertEquals(to,response.getEndDate());
     }
 }

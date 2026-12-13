@@ -120,6 +120,10 @@ public class AnalyticsService {
         response.setTotals(
                 rangeTotals(userId, resolvedCurrency, start, end)
         );
+        long periodDays = java.time.temporal.ChronoUnit.DAYS.between(start, end) + 1;
+        LocalDate previousEnd = start.minusDays(1);
+        response.setPreviousPeriodTotals(rangeTotals(userId, resolvedCurrency,
+                previousEnd.minusDays(periodDays - 1), previousEnd));
         response.setCurrentMonth(current);
         response.setPreviousMonth(previous);
         response.setComparison(compare(current, previous));

@@ -41,10 +41,13 @@ class ChatServiceTest {
     @Test
     void createNewConversationSuccessfully() {
 
+        when(financialContextService.buildContext("user-123"))
+                .thenReturn("Authenticated USD context");
+
         when(aiProvider.generateResponse(
                 org.mockito.ArgumentMatchers.anyString(),
                 org.mockito.ArgumentMatchers.eq("Hello"),
-                org.mockito.ArgumentMatchers.any()))
+                org.mockito.ArgumentMatchers.eq("Authenticated USD context")))
                 .thenReturn("Hello! How can I help you?");
 
         ChatResponse response = chatService.chat(
@@ -72,6 +75,7 @@ class ChatServiceTest {
                 response.getConversationId(),
                 "user-123"
         );
+        verify(financialContextService).buildContext("user-123");
     }
 
     @Test

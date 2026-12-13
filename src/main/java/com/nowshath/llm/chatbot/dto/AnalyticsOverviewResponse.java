@@ -22,6 +22,7 @@ public class AnalyticsOverviewResponse {
 
     // Totals for the selected period (income, expense, net cash flow, count).
     private CurrencyTotal totals;
+    private CurrencyTotal previousPeriodTotals;
 
     // Calendar-month figures and the month-over-month comparison.
     private MonthSummary currentMonth;
@@ -38,6 +39,7 @@ public class AnalyticsOverviewResponse {
 
     // Per-currency totals across all of the user's transactions.
     private List<CurrencyTotal> availableCurrencies;
+    private FinancialModuleReports moduleReports;
 
     public AnalyticsOverviewResponse() {
     }
@@ -81,6 +83,8 @@ public class AnalyticsOverviewResponse {
     public void setTotals(CurrencyTotal totals) {
         this.totals = totals;
     }
+    public CurrencyTotal getPreviousPeriodTotals() { return previousPeriodTotals; }
+    public void setPreviousPeriodTotals(CurrencyTotal value) { this.previousPeriodTotals = value; }
 
     public MonthSummary getCurrentMonth() {
         return currentMonth;
@@ -153,4 +157,7 @@ public class AnalyticsOverviewResponse {
 
         this.availableCurrencies = availableCurrencies;
     }
+
+    public FinancialModuleReports getModuleReports() { return moduleReports; }
+    public void setModuleReports(FinancialModuleReports moduleReports) { this.moduleReports = moduleReports; }
 }
