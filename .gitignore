@@ -7,7 +7,7 @@ target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 
-# Extracted Spring Boot jar layout (never source — must not be committed)
+# Extracted Spring Boot jar layout
 BOOT-INF/
 
 # ==========================================
@@ -27,6 +27,13 @@ secrets/
 # ==========================================
 *.log
 logs/
+
+# ==========================================
+# Temporary Backups and Inspection Files
+# ==========================================
+*.backup
+classpath.txt
+sdk-inspection/
 
 # ==========================================
 # Eclipse / Spring Tool Suite

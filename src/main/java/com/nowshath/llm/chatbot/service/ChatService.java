@@ -41,34 +41,29 @@ public class ChatService {
             String message,
             String userId) {
 
+        long requestStart = System.nanoTime();
+
         logger.info("Chat request received for authenticated user");
 
-        // Step 1: Check whether conversation ID was provided
         boolean isNewConversation =
                 conversationId == null || conversationId.isBlank();
 
-        // Step 2: Generate ID for a new conversation
         if (isNewConversation) {
-
             conversationId = UUID.randomUUID().toString();
 
             logger.info(
                     "New conversation created with ID: {}",
                     conversationId
             );
-
         }
 
-        // Step 3: Verify conversation ownership
         String currentTitle =
                 conversationRepository.getConversationTitleOrNull(
                         conversationId,
                         userId
                 );
 
-        // Step 4: Reject missing or unowned existing conversations
         if (!isNewConversation && currentTitle == null) {
-
             logger.warn("Conversation not found or not owned by user");
 
             throw new ResponseStatusException(
@@ -77,11 +72,22 @@ public class ChatService {
             );
         }
 
-        // Step 5: Generate AI response
-        logger.info("Generating AI response");
+        // Measure financial context preparation
+        long contextStart = System.nanoTime();
 
         String financialContext =
                 financialContextService.buildContext(userId);
+
+        long contextDuration =
+                (System.nanoTime() - contextStart) / 1_000_000;
+
+        logger.info(
+                "CHAT_PERFORMANCE financial_context_ms={}",
+                contextDuration
+        );
+
+        // Measure AI provider execution
+        long aiStart = System.nanoTime();
 
         String response = aiProvider.generateResponse(
                 conversationId,
@@ -89,31 +95,30 @@ public class ChatService {
                 financialContext
         );
 
+        long aiDuration =
+                (System.nanoTime() - aiStart) / 1_000_000;
+
+        logger.info(
+                "CHAT_PERFORMANCE ai_provider_ms={}",
+                aiDuration
+        );
+
         logger.info("AI response generated successfully");
 
-        // Step 6: Save new conversation with its owner
         if (isNewConversation) {
-
             conversationRepository.createConversation(
                     conversationId,
                     message,
                     userId
             );
-
-        }
-
-        // Step 7: Update title if it is still the default title
-        else if ("New Conversation".equals(currentTitle)) {
-
+        } else if ("New Conversation".equals(currentTitle)) {
             conversationRepository.updateConversationTitle(
                     conversationId,
                     message,
                     userId
             );
-
         }
 
-        // Step 8: Update timestamp for the authenticated user
         conversationRepository.updateConversationTimestamp(
                 conversationId,
                 userId
@@ -121,7 +126,14 @@ public class ChatService {
 
         logger.info("Conversation updated successfully");
 
-        // Step 9: Return response
+        long totalDuration =
+                (System.nanoTime() - requestStart) / 1_000_000;
+
+        logger.info(
+                "CHAT_PERFORMANCE total_request_ms={}",
+                totalDuration
+        );
+
         return new ChatResponse(
                 conversationId,
                 message,

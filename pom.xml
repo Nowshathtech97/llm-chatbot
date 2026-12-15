@@ -1,9 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
 
     <modelVersion>4.0.0</modelVersion>
 
+    <!-- Spring Boot Parent -->
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
@@ -15,7 +17,7 @@
     <artifactId>llm-chatbot</artifactId>
     <version>0.0.1-SNAPSHOT</version>
     <name>llm-chatbot</name>
-    <description>LLM Chatbot using Spring Boot, Gemini and PostgreSQL</description>
+    <description>LLM Chatbot using Spring Boot, Gemini, OpenAI and PostgreSQL</description>
 
     <properties>
         <java.version>21</java.version>
@@ -49,6 +51,12 @@
             <artifactId>spring-ai-starter-model-google-genai</artifactId>
         </dependency>
 
+        <!-- Spring AI OpenAI -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-model-openai</artifactId>
+        </dependency>
+
         <!-- Bean Validation -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -74,13 +82,13 @@
             <artifactId>spring-ai-starter-model-chat-memory-repository-jdbc</artifactId>
         </dependency>
 
-        <!-- Flyway Database Migrations (Spring Boot 4 starter: autoconfiguration + flyway-core) -->
+        <!-- Flyway Database Migrations -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-flyway</artifactId>
         </dependency>
 
-        <!-- Flyway PostgreSQL Support (required separately since Flyway 10+) -->
+        <!-- Flyway PostgreSQL Support -->
         <dependency>
             <groupId>org.flywaydb</groupId>
             <artifactId>flyway-database-postgresql</artifactId>
@@ -134,7 +142,7 @@
     <build>
         <plugins>
 
-            <!-- Maven JAR Plugin: Eclipse m2e compatibility workaround -->
+            <!-- Maven JAR Plugin -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-jar-plugin</artifactId>
